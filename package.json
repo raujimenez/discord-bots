@@ -1,20 +1,30 @@
 {
-  "name": "discord-sentient-analysis",
+  "name": "discord-bots",
   "version": "1.0.0",
   "description": "",
   "main": "example.js",
   "dependencies": {
-    "discord.js": "^11.5.1",
-    "dotenv": "^8.2.0",
-    "mongodb": "^3.4.1",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.6.1",
+    "mongodb": "^6.22.0",
     "node-fetch": "^2.6.0",
-    "selenium-webdriver": "^4.0.0-alpha.7",
+    "selenium-webdriver": "^4.51.0",
     "sentiment": "^5.0.1"
   },
-  "devDependencies": {},
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "secret-saul": "node secret-saul.js",
+    "tony": "node tony.js",
+    "john-shout": "node john_shout.js",
+    "type-troll": "node type-troll.js",
+    "presence-switcher": "node presence-switcher.js",
+    "get-all-messages": "node getAllMessages.js",
+    "example": "node example.js",
+    "test-env": "node test-env.js"
   },
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "engines": {
+    "node": ">=18"
+  }
 }

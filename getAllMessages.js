@@ -1,40 +1,56 @@
-const Discord = require('discord.js');
-const mongodb = require('mongodb')
-const client = new Discord.Client();
+const { Client, GatewayIntentBits } = require('discord.js');
+const { MongoClient } = require('mongodb');
 require('dotenv').config();
 
-client.login(process.env.LOGTOKEN)
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+});
+const mongoClient = new MongoClient(process.env.MONGO_URL || 'mongodb://localhost:27017');
 
-client.on('ready', async () => {
-    console.log(`logged in as ${client.user.tag}`)
+client.on('clientReady', () => {
+  console.log(`logged in as ${client.user.tag}`)
 });
 
-
 async function getAllMessages(message) {
-    if (message == null)
-        return 
-    
-    await message.channel.fetchMessages({limit : 100, before: message.id})
-    .then(messages => {
-        mongodb.connect('mongodb://localhost:27017/discordLogger')
-        .then(mongoClient => {
-            messages.forEach((discordMessage, key, mapper) => {
-                let record = {
-                    author: discordMessage.author.username,
-                    content: discordMessage.content,
-                    timestamp: discordMessage.createdAt
-                }
-                console.log(record)
-                mongoClient.db('discordLogger').collection('messages').insertOne({record}, (error, result) => 1 + 1)  
-            })
-            getAllMessages(messages.last())
-        })
-    })
+  const collection = mongoClient.db('discordLogger').collection('messages');
+  await collection.createIndex({ messageId: 1 }, { unique: true });
+
+  let before = message.id;
+  let total = 0;
+  while (true) {
+    const messages = await message.channel.messages.fetch({ limit: 100, before });
+    if (messages.size === 0) break;
+
+    const ops = [...messages.values()].map(m => ({
+      updateOne: {
+        filter: { messageId: m.id },
+        update: { $set: {
+          messageId: m.id,
+          author: m.author.username,
+          content: m.content,
+          timestamp: m.createdAt,
+        } },
+        upsert: true,
+      },
+    }));
+    await collection.bulkWrite(ops, { ordered: false });
+    total += messages.size;
+    before = messages.last().id; // oldest message of this batch
+  }
+  return total;
 }
 
-client.on('message', async (message) => {
-    if(message.content == '!getlogs') {
-        getAllMessages(message);
-        message.channel.send('I logged all of the messages 🕵️‍♀️')
+client.on('messageCreate', async (message) => {
+  if (message.content == '!getlogs') {
+    try {
+      await mongoClient.connect();
+      const total = await getAllMessages(message);
+      await message.channel.send(`I logged ${total} messages 🕵️‍♀️`);
+    } catch (err) {
+      console.error(err);
+      await message.channel.send('logging failed, check the bot console');
     }
+  }
 })
+
+client.login(process.env.LOGTOKEN)

@@ -1,18 +1,22 @@
-const Discord = require("discord.js");
-const { Builder, By, Key, util } = require("selenium-webdriver");
+const { Client, GatewayIntentBits } = require("discord.js");
+const { Builder, By } = require("selenium-webdriver");
 const { ServiceBuilder } = require("selenium-webdriver/chrome");
 const fetch = require("node-fetch");
 require("dotenv").config();
 
-const client = new Discord.Client();
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+});
 
-client.login(process.env.TONY_TOKEN);
-
-client.on("ready", () => {
+client.on("clientReady", () => {
   console.log(`Logged in as ${client.user.tag}!`);
 });
 
-client.on("message", async message => {
+client.on("messageCreate", async message => {
   if (/^!tony.status$/.test(message.content)) {
     const response = await fetch("https://itsmetony.aternos.me/");
     const text = await response.text();
@@ -33,19 +37,21 @@ client.on("message", async message => {
     console.log("logged in");
 
     const start = await driver.findElement(By.id("start"));
-    if (start.isDisplayed()) {
-      start.click();
+    if (await start.isDisplayed()) {
+      await start.click();
       console.log("click");
     }
 
     await message.reply("starting");
   } else if (/^!tony.help$/.test(message.content)) {
-    help = "!tony.up - test if server is up\n";
+    const help = "!tony.status - test if server is up\n";
     help += "!tony.ip - show ip address for server\n";
-    help += "!tony.start - start server";
+    help += "!tony.start - start server\n";
     help += "!tony.stop - stop server";
     message.reply(help);
   } else if (/^!tony.*$/.test(message.content)) {
     message.reply("type !tony.help to see list of commands.");
   }
 });
+
+client.login(process.env.TONY_TOKEN);
