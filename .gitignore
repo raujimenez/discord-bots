@@ -3,3 +3,5 @@ node_modules/
 .env
 participants.json
 participants.json.tmp
+assignments.json
+assignments.json.tmp

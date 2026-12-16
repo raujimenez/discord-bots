@@ -6,7 +6,7 @@ In the Developer Portal, enable the **Message Content** privileged intent for ev
 
 | Bot | Run | What it does | Env vars |
 | --- | --- | --- | --- |
-| secret-saul | `npm run secret-saul` | Secret Santa: `!santa me in/out/list/raffle/reset/help`. Raffle results are DMed. Sign-ups are saved to a JSON file and survive restarts. | `SECRET_SAUL_TOKEN`, optional `PARTICIPANTS_FILE` (default `participants.json`) |
+| secret-saul | `npm run secret-saul` | Secret Santa: `!santa me in/out/list/raffle/reset/help`. Also `!santa resend` (retry only failed DMs, same pairings) and `!santa out <user id>`. Raffle results are DMed using a single shuffle with circular pairing; pairings and sign-ups are saved to JSON files and survive restarts. | `SECRET_SAUL_TOKEN`, optional `PARTICIPANTS_FILE` (default `participants.json`), optional `ASSIGNMENTS_FILE` (default `assignments.json`) |
 | tony | `npm run tony` | Controls an Aternos Minecraft server: `!tony.status`, `.ip`, `.start`, `.help`. `.start` drives Chrome via selenium-webdriver (needs `/usr/bin/chromedriver`). | `TONY_TOKEN`, `aternoskey` |
 | john_shout | `npm run john-shout` | Re-posts every message from one user in capitals and deletes the original. | `JOHN_SHOUT_TOKEN`, `JOHN_ID` |
 | type-troll | `npm run type-troll` | Shows the bot as "typing" in a channel indefinitely. | `YOUR_TOKEN`, optional `CHANNEL_ID` |

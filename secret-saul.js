@@ -32,6 +32,66 @@ function saveParticipants() {
 
 let participants = loadParticipants(); // [{ id, username }]
 
+// Pairings of an in-progress raffle, so a retry never reshuffles.
+const ASSIGNMENTS_FILE = process.env.ASSIGNMENTS_FILE || path.join(__dirname, 'assignments.json');
+
+function loadAssignments() {
+  try {
+    const data = JSON.parse(fs.readFileSync(ASSIGNMENTS_FILE, 'utf8'));
+    return Array.isArray(data) ? data : [];
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.error('could not read ' + ASSIGNMENTS_FILE + ': ' + err.message);
+    return [];
+  }
+}
+
+function saveAssignments() {
+  const tmp = ASSIGNMENTS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(assignments, null, 2));
+  fs.renameSync(tmp, ASSIGNMENTS_FILE);
+}
+
+let assignments = loadAssignments(); // [{ giverId, giverUsername, receiverUsername, sent }]
+
+function reply(message, text) {
+  return message.channel.send(text).catch(console.error);
+}
+
+// Clears participants and pairings once every DM has been delivered.
+async function finishIfDone(message) {
+  if (assignments.every(a => a.sent)) {
+    participants = []
+    assignments = []
+    saveParticipants()
+    saveAssignments()
+    await reply(message, '>>> all DMs sent, raffle complete')
+    return true
+  }
+  return false
+}
+
+// DM every giver that has not yet received their pairing, using the saved receiver.
+async function sendPending(message) {
+  const failed = []
+  for (const a of assignments) {
+    if (a.sent) continue
+    try {
+      const user = await client.users.fetch(a.giverId)
+      await user.send('you got ' + a.receiverUsername)
+      a.sent = true
+      saveAssignments()
+    } catch (err) {
+      console.error('could not DM ' + a.giverUsername + ': ' + err.message)
+      failed.push(a.giverUsername + ' (id ' + a.giverId + ')')
+    }
+  }
+  if (failed.length > 0) {
+    await reply(message, '>>> could not DM: ' + failed.join(', ') + '. Pairings are saved. Fix DM settings and run `!santa resend`, or remove someone who left with `!santa out <id>` (or `!santa reset`).')
+  } else {
+    await finishIfDone(message)
+  }
+}
+
 function shuffle(a) {
   var j, x, i;
   for (i = a.length - 1; i > 0; i--) {
@@ -91,51 +151,51 @@ client.on('messageCreate', async (message) => {
     message.channel.send('>>> Secret Santas 🎅: \n' + ((usernames.length == 0) ? 'no one :PepeHands:': usernames.join('\n'))).catch(console.error)
   }
   else if (/^!santa raffle$/.test(message.content)) {
-    if (participants.length < 2) {
-      message.channel.send('>>> need at least 2 participants for a raffle').catch(console.error)
+    if (assignments.length > 0) {
+      await reply(message, '>>> a raffle is already in progress. Use `!santa resend` to retry failed DMs, or `!santa reset` to start over.')
       return
     }
-    let givers = shuffle(participants.slice(0))
-    let receivers = shuffle(participants.slice(0))
-
-    // check to make sure no one got themselves
-    let match = true
-    while (match) {
-      givers = shuffle(participants.slice(0))
-      receivers = shuffle(participants.slice(0))
-      match = false
-      for (let i = 0; i < participants.length; i++) {
-        if (givers[i].id == receivers[i].id) {
-          match = true
-        }
-      }
+    if (participants.length < 2) {
+      await reply(message, '>>> need at least 2 participants for a raffle')
+      return
     }
-
-    const failed = []
-    for (let i = 0; i < givers.length; i++) {
-      try {
-        const user = await client.users.fetch(givers[i].id)
-        await user.send('you got ' + receivers[i].username)
-      } catch (err) {
-        console.error('could not DM ' + givers[i].username + ': ' + err.message)
-        failed.push(givers[i].username)
-      }
+    // single shuffle, then pair circularly: giver[i] gives to giver[(i+1) % n]. Nobody draws themselves.
+    const order = shuffle(participants.slice(0))
+    assignments = order.map((giver, i) => ({
+      giverId: giver.id,
+      giverUsername: giver.username,
+      receiverUsername: order[(i + 1) % order.length].username,
+      sent: false,
+    }))
+    saveAssignments() // saved before sending so a crash or failure never reshuffles
+    await sendPending(message)
+  }
+  else if (/^!santa resend$/.test(message.content)) {
+    if (assignments.length === 0) {
+      await reply(message, '>>> no raffle in progress')
+      return
     }
-    if (failed.length > 0) {
-      // keep the list so the raffle can be re-run after they open their DMs
-      message.channel.send('>>> could not DM: ' + failed.join(', ') + '. List kept; fix DM settings and re-run the raffle.').catch(console.error)
-    } else {
-      participants = []
-      saveParticipants()
-    }
+    await sendPending(message)
+  }
+  else if (/^!santa out (\d+)$/.test(message.content)) {
+    const id = message.content.match(/^!santa out (\d+)$/)[1]
+    const before = participants.length + assignments.length
+    participants = participants.filter(p => p.id != id)
+    assignments = assignments.filter(a => a.giverId != id)
+    saveParticipants()
+    saveAssignments()
+    await reply(message, before === participants.length + assignments.length ? '>>> no participant with that id' : '>>> removed <@' + id + '>')
+    if (assignments.length > 0) await finishIfDone(message)
   }
   else if (/^!santa reset$/.test(message.content)) { 
-    message.channel.send('>>> list has been reset').catch(console.error)
     participants = []
+    assignments = []
     saveParticipants()
+    saveAssignments()
+    await reply(message, '>>> list has been reset')
   }
   else if (/^!santa help$/.test(message.content)) {
-    const help_str = `>>> \`!santa me in\`\nput your name in the secret santa raffle\n\`!santa me out\`\nput your name out of the secret santa raffle\n\`!santa list\`\nlist everyone participating in the raffle\n\`!santa raffle\`\nstart the raffle with all the participants. Check DMs\n\`!santa reset\`\nreset secret santas\n\`!santa help\`\nshow help menu`
+    const help_str = `>>> \`!santa me in\`\nput your name in the secret santa raffle\n\`!santa me out\`\nput your name out of the secret santa raffle\n\`!santa list\`\nlist everyone participating in the raffle\n\`!santa raffle\`\nstart the raffle with all the participants. Check DMs\n\`!santa resend\`\nretry only the DMs that failed (same pairings)\n\`!santa out <user id>\`\nremove someone (e.g. who left the server)\n\`!santa reset\`\nreset secret santas\n\`!santa help\`\nshow help menu`
 
     message.channel.send(help_str).catch(console.error);
   }
