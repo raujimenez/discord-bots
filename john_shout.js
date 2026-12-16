@@ -1,19 +1,32 @@
-const Discord = require('discord.js');
-const client = new Discord.Client();
+const { Client, GatewayIntentBits } = require('discord.js');
 require('dotenv').config();
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+});
 
 const johnID = process.env.JOHN_ID;
 
-client.login(process.env.JOHN_SHOUT_TOKEN);
+client.on('error', console.error);
 
-client.on('ready', () => {
+client.on('clientReady', () => {
   console.log(`Logged in as ${client.user.tag}!`);
 });
 
-client.on('message', (message) => {
+client.on('messageCreate', async (message) => {
   if (message.author.id == johnID) {
     const messageContent = '** ' + message.content.toUpperCase() + ' **';
-    message.delete(500);
-    message.channel.send(messageContent);
+    try {
+      await message.channel.send(messageContent);
+      setTimeout(() => message.delete().catch(console.error), 500);
+    } catch (err) {
+      console.error(err);
+    }
   }
 });
+
+client.login(process.env.JOHN_SHOUT_TOKEN);
