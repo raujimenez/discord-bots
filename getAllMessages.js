@@ -40,15 +40,21 @@ async function getAllMessages(message) {
   return total;
 }
 
+client.on('error', console.error);
+
+const ADMIN_USER_ID = process.env.ADMIN_USER_ID;
+
 client.on('messageCreate', async (message) => {
+  if (message.author.bot) return;
   if (message.content == '!getlogs') {
+    if (!ADMIN_USER_ID || message.author.id !== ADMIN_USER_ID) return;
     try {
       await mongoClient.connect();
       const total = await getAllMessages(message);
       await message.channel.send(`I logged ${total} messages 🕵️‍♀️`);
     } catch (err) {
       console.error(err);
-      await message.channel.send('logging failed, check the bot console');
+      await message.channel.send('logging failed, check the bot console').catch(console.error);
     }
   }
 })

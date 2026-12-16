@@ -53,12 +53,15 @@ async function react(message, emojiName, fallback) {
   }
 }
 
+client.on('error', console.error);
+
 client.on('clientReady', () => {
   console.log(`Logged in as ${client.user.tag}!`);
 });
 
 client.on('messageCreate', async (message) => {
   if (message.author.bot) return;
+  try {
   if (/^!santa me in$/.test(message.content)) {
     if (participants.some(user => user.id == message.author.id)) {
       console.log('did not add ' + message.author.username)
@@ -85,11 +88,11 @@ client.on('messageCreate', async (message) => {
   }
   else if (/^!santa list$/.test(message.content)) {
     const usernames = participants.map(participant => participant.username)
-    message.channel.send('>>> Secret Santas 🎅: \n' + ((usernames.length == 0) ? 'no one :PepeHands:': usernames.join('\n')))
+    message.channel.send('>>> Secret Santas 🎅: \n' + ((usernames.length == 0) ? 'no one :PepeHands:': usernames.join('\n'))).catch(console.error)
   }
   else if (/^!santa raffle$/.test(message.content)) {
     if (participants.length < 2) {
-      message.channel.send('>>> need at least 2 participants for a raffle')
+      message.channel.send('>>> need at least 2 participants for a raffle').catch(console.error)
       return
     }
     let givers = shuffle(participants.slice(0))
@@ -108,22 +111,36 @@ client.on('messageCreate', async (message) => {
       }
     }
 
-    for (let i = 0; i < participants.length; i++) {
-      const user = await client.users.fetch(givers[i].id)
-      await user.send('you got ' + receivers[i].username)
+    const failed = []
+    for (let i = 0; i < givers.length; i++) {
+      try {
+        const user = await client.users.fetch(givers[i].id)
+        await user.send('you got ' + receivers[i].username)
+      } catch (err) {
+        console.error('could not DM ' + givers[i].username + ': ' + err.message)
+        failed.push(givers[i].username)
+      }
     }
-    participants = []
-    saveParticipants()
+    if (failed.length > 0) {
+      // keep the list so the raffle can be re-run after they open their DMs
+      message.channel.send('>>> could not DM: ' + failed.join(', ') + '. List kept; fix DM settings and re-run the raffle.').catch(console.error)
+    } else {
+      participants = []
+      saveParticipants()
+    }
   }
   else if (/^!santa reset$/.test(message.content)) { 
-    message.channel.send('>>> list has been reset')
+    message.channel.send('>>> list has been reset').catch(console.error)
     participants = []
     saveParticipants()
   }
   else if (/^!santa help$/.test(message.content)) {
     const help_str = `>>> \`!santa me in\`\nput your name in the secret santa raffle\n\`!santa me out\`\nput your name out of the secret santa raffle\n\`!santa list\`\nlist everyone participating in the raffle\n\`!santa raffle\`\nstart the raffle with all the participants. Check DMs\n\`!santa reset\`\nreset secret santas\n\`!santa help\`\nshow help menu`
 
-    message.channel.send(help_str);
+    message.channel.send(help_str).catch(console.error);
+  }
+  } catch (err) {
+    console.error(err);
   }
 });
 

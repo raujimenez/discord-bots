@@ -11,6 +11,8 @@ const client = new Client({
 
 const johnID = process.env.JOHN_ID;
 
+client.on('error', console.error);
+
 client.on('clientReady', () => {
   console.log(`Logged in as ${client.user.tag}!`);
 });

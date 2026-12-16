@@ -7,6 +7,8 @@ const client = new Client({
 });
 const sentiment = new Sentiment();
 
+client.on('error', console.error);
+
 client.on('clientReady', async () => {
   console.log(`Logged in as ${client.user.tag}!`);
   try {

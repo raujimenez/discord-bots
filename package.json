@@ -6,8 +6,8 @@
   "dependencies": {
     "discord.js": "^14.28.1",
     "dotenv": "^16.6.1",
-    "mongodb": "^6.22.0",
-    "node-fetch": "^2.6.0",
+    "mongodb": "^7.10.0",
+    "node-fetch": "^2.7.0",
     "selenium-webdriver": "^4.51.0",
     "sentiment": "^5.0.1"
   },
@@ -25,6 +25,6 @@
   "author": "",
   "license": "ISC",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   }
 }
